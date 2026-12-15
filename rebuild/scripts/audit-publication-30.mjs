@@ -30,7 +30,7 @@ const add=(name,condition,detail='')=>checks.push({name,condition:Boolean(condit
 
 add('Matriz canônica possui 30 controles',matrix.controls?.length===30);
 add('Fonte canônica preserva 249 páginas e publicação final possui 223',semantic.source?.pageCount===249&&semantic.pages.length===223&&navigation.sourcePageCount===223);
-add('Paginação publicada é contínua e leitor usa contagem dinâmica',semantic.pages.every((page,index)=>page.number===index+1)&&pageApp.includes('{pages.length} páginas')&&!/\b(?:223|246|249) páginas\b/u.test(layout));
+add('Paginação publicada é contínua e leitor usa contagem dinâmica',semantic.pages.every((page,index)=>page.number===index+1)&&pageApp.includes('{pageCount} páginas')&&pageApp.includes('const pageCount = navigation.sourcePageCount;')&&navigation.sourcePageCount===semantic.pages.length&&!/\b(?:223|246|249) páginas\b/u.test(layout));
 add('Revisão cumulativa foi removida',!allText.includes('REVISAO CUMULATIVA'));
 add('Seções rotuladas como cenário foram removidas',!allBlocks.some(block=>block.kind==='case'||/^CENARIO\b/u.test(norm(block.text))));
 add('Aplicação/transferência foi removida dos dados publicados',!allText.includes('APLICACAO E TRANSFERENCIA')&&enrichment.chapters.every(item=>!('transfer' in item)));

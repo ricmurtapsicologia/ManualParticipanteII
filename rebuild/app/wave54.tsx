@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { coverMobileSrcSet, coverMobileSizes } from './cover-assets';
 
 export type Wave54AudioResource = {
   id: string;
@@ -41,6 +42,8 @@ export function ApprovedCover() {
   return (
     <figure className="wave54Cover canonicalCoverStack" data-testid="approved-cover" aria-labelledby="cats-cover-caption">
       <div className="canonicalCoverFrame">
+        <picture>
+        <source media="(max-width: 700px)" type="image/webp" srcSet={coverMobileSrcSet} sizes={coverMobileSizes} />
         <img
           className="canonicalCoverImage"
           data-testid="approved-cover-image"
@@ -50,6 +53,7 @@ export function ApprovedCover() {
           height={1536}
           fetchPriority="high"
         />
+        </picture>
       </div>
       <span className="srOnly" data-testid="cats-logo">CATS</span>
       <figcaption id="cats-cover-caption" className="srOnly">Manual do Participante CATS — Atendimento a Tentativas de Suicídio. Escuta, Técnica, Segurança e Humanidade. Edição Digital 2026. CBMMG · GTO ATS · CATS.</figcaption>

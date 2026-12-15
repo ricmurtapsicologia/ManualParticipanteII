@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
+import { coverMobileSrcSet, coverMobileSizes } from './cover-assets';
 import './globals.css';
 import './ds2.css';
 import './wave54.css';
@@ -72,7 +73,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="pt-BR">
       <head>
-        <link rel="preload" as="image" href={coverUrl} fetchPriority="high" />
+        <link rel="preload" as="image" type="image/webp" media="(max-width: 700px)" imageSrcSet={coverMobileSrcSet} imageSizes={coverMobileSizes} fetchPriority="high" />
+        <link rel="preload" as="image" href={coverUrl} media="(min-width: 701px)" fetchPriority="high" />
       </head>
       <body>
         <Script
