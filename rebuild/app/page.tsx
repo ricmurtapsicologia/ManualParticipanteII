@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import coverEntry from '../content/reader-entry.json';
 import navigationData from '../content/navigation.json';
-import multimediaData from '../content/multimedia-manifest.json';
 import { ApprovedCover, AudioResourceCard, selectPreferredVoice, type Wave54AudioResource } from './wave54';
 import { VideoResourceCard, type Wave55VideoResource } from './wave55';
 import { useReaderPageTurn } from './wave16';
@@ -25,10 +24,9 @@ type QuizArtifact = { schemaVersion: number; wave: string; chapters: ChapterQuiz
 type EnrichmentArtifact = { schemaVersion: number; wave: string; chapters: ChapterEnrichment[] };
 
 const navigation = navigationData as NavigationArtifact;
-const multimedia = multimediaData as MultimediaArtifact;
 const pageCount = navigation.sourcePageCount;
 const cover = coverEntry as SemanticPage;
-type ReaderContent = { pages: SemanticPage[]; quizzes: QuizArtifact; enrichment: EnrichmentArtifact };
+type ReaderContent = { pages: SemanticPage[]; quizzes: QuizArtifact; enrichment: EnrichmentArtifact; multimedia: MultimediaArtifact };
 let contentRequest: Promise<ReaderContent> | undefined;
 function loadReaderContent(): Promise<ReaderContent> {
   if (!contentRequest) {
@@ -162,7 +160,7 @@ export default function Home() {
   const currentPart = findPartForPage(currentPageNumber);
   const currentPartNumber = currentPart?.part ?? null;
   const currentChapter = currentPart?.chapters.find(chapter => chapter.pageNumbers.includes(currentPageNumber)) ?? null;
-  const pageMedia = multimedia.resources.filter(resource => resource.pageNumber === currentPageNumber && resource.kind !== 'microlearning');
+  const pageMedia = content?.multimedia.resources.filter(resource => resource.pageNumber === currentPageNumber && resource.kind !== 'microlearning') ?? [];
   const currentQuiz = content?.quizzes.chapters.find(item => item.endingPage === currentPageNumber) ?? null;
   const chapterEnrichment = currentChapter ? content?.enrichment.chapters.find(item => item.chapter === currentChapter.chapter) ?? null : null;
   const pageMicrolearning = chapterEnrichment?.microlearning.pageNumber === currentPageNumber ? chapterEnrichment.microlearning : null;
