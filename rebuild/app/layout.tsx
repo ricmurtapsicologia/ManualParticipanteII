@@ -72,7 +72,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="pt-BR">
       <head>
-        <link rel="preload" as="image" href={heroUrl} fetchPriority="high" />
         <link rel="preload" as="image" href={coverUrl} fetchPriority="high" />
       </head>
       <body>

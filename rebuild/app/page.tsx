@@ -129,10 +129,12 @@ export default function Home() {
   useEffect(() => {
     const requested = Number(new URLSearchParams(window.location.search).get('pagina'));
     if (Number.isInteger(requested) && requested >= 1 && requested <= pages.length) { setPage(requested - 1); return; }
-    const saved = Number(localStorage.getItem('cats-rebuild-page'));
-    if (Number.isInteger(saved) && saved >= 0 && saved < pages.length) setPage(saved);
+    try {
+      const saved = Number(localStorage.getItem('cats-rebuild-page'));
+      if (Number.isInteger(saved) && saved >= 0 && saved < pages.length) setPage(saved);
+    } catch { /* Reading remains available when storage is blocked. */ }
   }, []);
-  useEffect(() => { localStorage.setItem('cats-rebuild-page', String(page)); }, [page]);
+  useEffect(() => { try { localStorage.setItem('cats-rebuild-page', String(page)); } catch { /* Persistence is optional. */ } }, [page]);
   useEffect(() => { if (drawer !== 'toc' || !currentPartNumber) return; setOpenParts(previous => previous[currentPartNumber] ? previous : { ...previous, [currentPartNumber]: true }); }, [drawer, currentPartNumber]);
 
   const closeDrawer = useCallback(() => {
