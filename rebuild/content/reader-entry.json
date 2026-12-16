@@ -1,0 +1,30 @@
+{
+  "number": 1,
+  "part": 0,
+  "partTitle": "",
+  "chapter": 0,
+  "title": "Manual do Participante CATS",
+  "cover": true,
+  "editorial": {
+    "part": null,
+    "partTitle": "",
+    "chapter": null,
+    "taxonomyAdjusted": false,
+    "normalizationReason": null
+  },
+  "pageRole": "cover",
+  "blocks": [
+    {
+      "id": "p1-b1",
+      "kind": "paragraph",
+      "sourceIndex": 0,
+      "text": "Curso de Atendimento a Tentativas de Suicídio"
+    },
+    {
+      "id": "p1-b2",
+      "kind": "paragraph",
+      "sourceIndex": 1,
+      "text": "Manual do Participante • Edição Digital Interativa • 2026"
+    }
+  ]
+}

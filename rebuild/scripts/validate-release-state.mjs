@@ -27,6 +27,8 @@ if (semantic.source?.pageCount !== SOURCE_PAGES) fail(`Semantic provenance must 
 if (semantic.source?.sha256 !== sourceSha256) fail('Semantic provenance hash does not match pages.json');
 if (!Array.isArray(semantic.pages) || semantic.pages.length !== RELEASE_PAGES) fail(`Published semantic artifact must contain ${RELEASE_PAGES} pages, got ${semantic.pages?.length ?? 'invalid'}`);
 if (!semantic.pages.every((page, index) => page.number === index + 1)) fail('Published semantic page sequence is not contiguous 1..223');
+const readerEntry = await readJson(new URL('../content/reader-entry.json', import.meta.url));
+if (JSON.stringify(readerEntry) !== JSON.stringify(semantic.pages[0])) fail('Reader entry diverges from canonical cover page');
 if (semantic.pages.some(page => !String(page.title ?? '').trim())) fail('Published semantic artifact contains untitled page');
 if (semantic.pages.some(page => (page.blocks ?? []).some(block => String(block.text ?? '').includes('�')))) fail('Replacement-glyph artifact detected in published text');
 

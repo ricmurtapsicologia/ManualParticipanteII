@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { loadSavedPage, readTotalPages } from './helpers';
 
@@ -23,7 +24,10 @@ test('representative pages stay inside the viewport and pedagogical boxes stay i
   }
 });
 
-test('page 1 renders one canonical cover and no extra hero preview', async ({ page }) => {
+test('page 1 renders one canonical cover and no extra hero preview', async ({ page, request }) => {
+  const original = await request.get('/assets/manual-cats/2026/manual-cats-capa-digital-2026.jpg');
+  expect(original.status()).toBe(200);
+  expect(createHash('sha256').update(await original.body()).digest('hex')).toBe('d63ae8f1ac4037d85e712da570999e437aadd4357485c719e57e587a7a6561ce');
   for (const width of [320,360,390,430,768,1024,1366,1920]) {
     await page.setViewportSize({width,height:Math.max(740,Math.round(width*0.72))});
     await loadSavedPage(page,1);
@@ -31,12 +35,29 @@ test('page 1 renders one canonical cover and no extra hero preview', async ({ pa
       const covers=[...document.querySelectorAll<HTMLImageElement>('[data-testid="approved-cover-image"]')];
       const cover=covers[0];
       const heroCount=document.querySelectorAll('[data-testid="canonical-hero"]').length;
-      return {viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,coverCount:covers.length,heroCount,cover:cover&&{w:cover.clientWidth,h:cover.clientHeight,nw:cover.naturalWidth,nh:cover.naturalHeight}};
+      return {viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,coverCount:covers.length,heroCount,cover:cover&&{w:cover.clientWidth,h:cover.clientHeight,nw:cover.naturalWidth,nh:cover.naturalHeight,src:cover.currentSrc,complete:cover.complete,dpr:window.devicePixelRatio}};
     });
     expect(metrics.scroll).toBeLessThanOrEqual(metrics.viewport+1);
     expect(metrics.coverCount).toBe(1);
     expect(metrics.heroCount).toBe(0);
-    expect(metrics.cover?.nw).toBe(961); expect(metrics.cover?.nh).toBe(1536);
+    expect(metrics.cover?.complete).toBe(true);
+    expect(metrics.cover!.nw).toBeGreaterThan(0);
+    expect(metrics.cover!.nh).toBeGreaterThan(0);
+    expect(Math.abs(metrics.cover!.nw/metrics.cover!.nh-961/1536)).toBeLessThan(0.01);
+    if (width <= 700) {
+      const selected = metrics.cover!.src.match(/manual-cats-capa-digital-2026-w(480|768|961)\.webp$/);
+      expect(selected).not.toBeNull();
+      const pixels = Number(selected![1]);
+      expect(pixels).toBeGreaterThanOrEqual(Math.min(961, Math.floor(metrics.cover!.w * metrics.cover!.dpr)));
+      const variant = await request.get(metrics.cover!.src);
+      expect(variant.status()).toBe(200);
+      expect(variant.headers()['content-type']).toContain('image/webp');
+      expect((await variant.body()).length).toBeLessThan((await original.body()).length);
+    } else {
+      expect(metrics.cover!.src).toMatch(/manual-cats-capa-digital-2026\.jpg$/);
+      expect(metrics.cover!.nw).toBe(961);
+      expect(metrics.cover!.nh).toBe(1536);
+    }
     expect(Math.abs((metrics.cover!.w/metrics.cover!.h)-(961/1536))).toBeLessThan(0.01);
   }
 });

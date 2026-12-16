@@ -25,7 +25,7 @@
     "pdfOverlapGuard": true,
     "epub": "EPUB3",
     "cover": "vector-strong-branding",
-    "ttsVoice": "Antônio-required"
+    "ttsVoice": "Antônio-preferred-with-fallback"
   },
   "policy": {
     "singleProductionDeployment": true,

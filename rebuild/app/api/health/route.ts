@@ -13,6 +13,7 @@ export function GET() {
     chapters: 34,
     corpus: 'canonical-hybrid-recovered',
     release: '2026-09-14-professional-book-hotfix',
+    deploymentVersion: process.env.VERCEL_GIT_COMMIT_SHA ?? 'local',
     bibliography: 'ABNT NBR 6023:2018, versão corrigida 2:2020',
     removedFrontMatterPages: [2, 4, 5],
     publication: {

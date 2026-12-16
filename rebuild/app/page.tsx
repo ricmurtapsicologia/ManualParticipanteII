@@ -1,11 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import semanticData from '../content/semantic-pages.json';
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
+import coverEntry from '../content/reader-entry.json';
 import navigationData from '../content/navigation.json';
-import multimediaData from '../content/multimedia-manifest.json';
-import quizData from '../content/chapter-quizzes.json';
-import enrichmentData from '../content/chapter-enrichment.json';
 import { ApprovedCover, AudioResourceCard, selectPreferredVoice, type Wave54AudioResource } from './wave54';
 import { VideoResourceCard, type Wave55VideoResource } from './wave55';
 import { useReaderPageTurn } from './wave16';
@@ -14,7 +11,6 @@ import { ChapterMicrolearningCard, ChapterResourceCard, type ChapterEnrichment }
 
 type SemanticBlock = { id: string; kind: string; sourceIndex: number; text: string; url?: string; href?: string };
 type SemanticPage = { number: number; part?: number | null; partTitle?: string; chapter?: number | null; title: string; cover?: boolean; pageRole?: string; blocks: SemanticBlock[] };
-type SemanticArtifact = { pages: SemanticPage[] };
 type PedagogicalMarker = { kind: string; pageNumber: number; blockId: string };
 type NavChapter = { chapter: number; title: string; openingPage: number; pageNumbers: number[]; pedagogicalMarkers: PedagogicalMarker[] };
 type NavSupplement = { id: string; title: string; openingPage: number; pageNumbers: number[]; pedagogicalMarkers: PedagogicalMarker[] };
@@ -27,12 +23,23 @@ type MultimediaArtifact = { schemaVersion: number; wave: string; resources: Mult
 type QuizArtifact = { schemaVersion: number; wave: string; chapters: ChapterQuizData[] };
 type EnrichmentArtifact = { schemaVersion: number; wave: string; chapters: ChapterEnrichment[] };
 
-const pages = (semanticData as SemanticArtifact).pages;
 const navigation = navigationData as NavigationArtifact;
-const multimedia = multimediaData as MultimediaArtifact;
-const quizzes = quizData as QuizArtifact;
-const enrichment = enrichmentData as EnrichmentArtifact;
-const pageNumberToIndex = new Map(pages.map((item, index) => [item.number ?? index + 1, index]));
+const pageCount = navigation.sourcePageCount;
+const cover = coverEntry as SemanticPage;
+type ReaderContent = { pages: SemanticPage[]; quizzes: QuizArtifact; enrichment: EnrichmentArtifact; multimedia: MultimediaArtifact };
+let contentRequest: Promise<ReaderContent> | undefined;
+function loadReaderContent(): Promise<ReaderContent> {
+  if (!contentRequest) {
+    contentRequest = import('./reader-content').then(module => {
+      const data = module.readerContent as ReaderContent;
+      if (data.pages.length !== pageCount || !data.pages.every((item,index) => item.number === index + 1)) {
+        throw new Error('Invalid reader content sequence');
+      }
+      return data;
+    }).catch(error => { contentRequest = undefined; throw error; });
+  }
+  return contentRequest;
+}
 const markerLabels: Record<string, string> = {
   opening: 'Situação de abertura', objectives: 'Objetivos do capítulo', doctrine: 'Doutrina', evidence: 'Evidência',
   practice: 'Na prática', attention: 'Atenção', decide: 'Decida', case: 'Caso para decisão',
@@ -106,7 +113,40 @@ function renderMultimediaResource(resource: MultimediaResource) {
 }
 
 export default function Home() {
-  const [page, setPage] = useState(0);
+  const [page, setPageState] = useState(0);
+  const [content, setContent] = useState<ReaderContent | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const contentRef = useRef<ReaderContent | null>(null);
+  const requestedPageRef = useRef(0);
+  const persistenceReady = useRef(false);
+  const drawerIntentRef = useRef(0);
+  const ensureContent = useCallback(async () => {
+    if (contentRef.current) return contentRef.current;
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const data = await loadReaderContent();
+      contentRef.current = data;
+      setContent(data);
+      return data;
+    } catch (error) {
+      setLoadError(true);
+      throw error;
+    } finally { setLoading(false); }
+  }, []);
+  const setPage = useCallback((next: SetStateAction<number>) => {
+    const target = typeof next === 'function' ? next(requestedPageRef.current) : next;
+    if (!Number.isInteger(target) || target < 0 || target >= pageCount) return;
+    requestedPageRef.current = target;
+    const commit = () => {
+      if (requestedPageRef.current !== target) return;
+      persistenceReady.current = true;
+      setPageState(target);
+    };
+    if (target === 0 || contentRef.current) { commit(); return; }
+    void ensureContent().then(commit).catch(() => { /* Visible retry message; keep the last readable page. */ });
+  }, [ensureContent]);
   const [drawer, setDrawer] = useState<'toc' | 'search' | null>(null);
   const [query, setQuery] = useState('');
   const [speaking, setSpeaking] = useState(false);
@@ -114,35 +154,41 @@ export default function Home() {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const readerTurn = useReaderPageTurn({ page, pageCount: pages.length, setPage });
-  const current = pages[page];
+  const readerTurn = useReaderPageTurn({ page, pageCount: pageCount, setPage });
+  const current = content?.pages[page] ?? cover;
   const currentPageNumber = current.number ?? page + 1;
   const currentPart = findPartForPage(currentPageNumber);
   const currentPartNumber = currentPart?.part ?? null;
   const currentChapter = currentPart?.chapters.find(chapter => chapter.pageNumbers.includes(currentPageNumber)) ?? null;
-  const pageMedia = multimedia.resources.filter(resource => resource.pageNumber === currentPageNumber && resource.kind !== 'microlearning');
-  const currentQuiz = quizzes.chapters.find(item => item.endingPage === currentPageNumber) ?? null;
-  const chapterEnrichment = currentChapter ? enrichment.chapters.find(item => item.chapter === currentChapter.chapter) ?? null : null;
+  const pageMedia = content?.multimedia.resources.filter(resource => resource.pageNumber === currentPageNumber && resource.kind !== 'microlearning') ?? [];
+  const currentQuiz = content?.quizzes.chapters.find(item => item.endingPage === currentPageNumber) ?? null;
+  const chapterEnrichment = currentChapter ? content?.enrichment.chapters.find(item => item.chapter === currentChapter.chapter) ?? null : null;
   const pageMicrolearning = chapterEnrichment?.microlearning.pageNumber === currentPageNumber ? chapterEnrichment.microlearning : null;
   const pageResource = chapterEnrichment?.resource.pageNumber === currentPageNumber ? chapterEnrichment.resource : null;
 
   useEffect(() => {
     const requested = Number(new URLSearchParams(window.location.search).get('pagina'));
-    if (Number.isInteger(requested) && requested >= 1 && requested <= pages.length) { setPage(requested - 1); return; }
-    const saved = Number(localStorage.getItem('cats-rebuild-page'));
-    if (Number.isInteger(saved) && saved >= 0 && saved < pages.length) setPage(saved);
-  }, []);
-  useEffect(() => { localStorage.setItem('cats-rebuild-page', String(page)); }, [page]);
+    if (Number.isInteger(requested) && requested >= 1 && requested <= pageCount) { setPage(requested - 1); return; }
+    try {
+      const saved = Number(localStorage.getItem('cats-rebuild-page'));
+      if (Number.isInteger(saved) && saved >= 0 && saved < pageCount) { setPage(saved); return; }
+    } catch { /* Reading remains available when storage is blocked. */ }
+    setPage(0);
+  }, [setPage]);
+  useEffect(() => { if (persistenceReady.current) { try { localStorage.setItem('cats-rebuild-page', String(page)); } catch { /* Persistence is optional. */ } } }, [page]);
   useEffect(() => { if (drawer !== 'toc' || !currentPartNumber) return; setOpenParts(previous => previous[currentPartNumber] ? previous : { ...previous, [currentPartNumber]: true }); }, [drawer, currentPartNumber]);
 
   const closeDrawer = useCallback(() => {
+    drawerIntentRef.current += 1;
     setDrawer(null);
     window.setTimeout(() => openerRef.current?.focus(), 0);
   }, []);
   const openDrawer = useCallback((kind: 'toc' | 'search') => {
     openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setDrawer(kind);
-  }, []);
+    const intent = ++drawerIntentRef.current;
+    if (kind !== 'search' || contentRef.current) { setDrawer(kind); return; }
+    void ensureContent().then(() => { if (intent === drawerIntentRef.current) setDrawer(kind); }).catch(() => {});
+  }, [ensureContent]);
   useEffect(() => {
     if (!drawer) return;
     const dialog = dialogRef.current;
@@ -174,9 +220,9 @@ export default function Home() {
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   }, [drawer, readerTurn.turnBy, openDrawer]);
 
-  const results = useMemo(() => { const q = normalize(query.trim()); if (q.length < 2) return []; return pages.map((item,index) => ({item,index})).filter(({item}) => normalize([item.title,...item.blocks.map(block => block.text)].join(' ')).includes(q)); }, [query]);
+  const results = useMemo(() => { const q = normalize(query.trim()); if (q.length < 2) return []; return (content?.pages ?? []).map((item,index) => ({item,index})).filter(({item}) => normalize([item.title,...item.blocks.map(block => block.text)].join(' ')).includes(q)); }, [query, content]);
   const go = (index: number) => { readerTurn.go(index); if (drawer) closeDrawer(); };
-  const goPageNumber = (pageNumber: number) => go(pageNumberToIndex.get(pageNumber) ?? pageNumber - 1);
+  const goPageNumber = (pageNumber: number) => go(pageNumber - 1);
   const renderMarkers = (markers: PedagogicalMarker[]) => markers.length > 0 ? <div className="tocMarkers">{markers.map(marker => { const label = markerLabels[marker.kind] ?? marker.kind; return <button key={marker.blockId} data-testid="toc-marker" data-kind={marker.kind} aria-label={`${label}, página ${marker.pageNumber}`} onClick={() => goPageNumber(marker.pageNumber)}><span className="tocMarkerLabel"><span className="markerIcon" aria-hidden="true">{markerIcons[marker.kind] ?? '•'}</span><span>{label}</span></span><small>p. {marker.pageNumber}</small></button>; })}</div> : null;
 
   const speak = () => {
@@ -188,18 +234,18 @@ export default function Home() {
     window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance); setSpeaking(true);
   };
 
-  const progress = ((page + 1) / pages.length) * 100;
+  const progress = ((page + 1) / pageCount) * 100;
   const runningLeft = currentPart ? `PARTE ${currentPart.part} • ${currentPart.title}` : 'CATS • MANUAL DO PARTICIPANTE';
   const runningRight = currentChapter ? `CAPÍTULO ${currentChapter.chapter}` : currentPart ? `PARTE ${currentPart.part}` : '2026';
   const pageRole = current.cover ? 'cover' : currentChapter ? (currentChapter.openingPage === currentPageNumber ? 'chapter-opening' : 'chapter-continuation') : currentPart?.openingPage === currentPageNumber ? 'part-opening' : current.pageRole === 'supplementary' ? 'supplementary' : 'standard';
 
-  return <div className="shell" data-testid="reader-shell" data-page-count={pages.length}>
+  return <div className="shell" data-testid="reader-shell" data-page-count={pageCount}>
     <a className="skipLink" href="#conteudo-principal">Pular para o conteúdo</a>
-    <header className="top"><div className="topin"><div className="mark">CATS</div><div className="brand"><strong>Manual do Participante CATS</strong><span>Edição Digital Interativa • {pages.length} páginas</span></div><div className="tools"><a className="manualDownload" href="/api/manual" download="Manual-do-Participante-CATS.pdf" data-testid="manual-download" aria-label="Baixar Manual do Participante CATS em PDF">⇩ <span>Baixar PDF</span></a><button onClick={speak} className={speaking ? 'active' : ''} aria-label="Leitura em voz alta">◖)) <span>{speaking ? 'Parar' : 'Ouvir'}</span></button><button onClick={() => openDrawer('search')} aria-label="Pesquisar">⌕ <span>Buscar</span></button><button onClick={() => openDrawer('toc')} aria-label="Sumário">☰ <span>Sumário</span></button></div></div><div className="progressTrack" aria-hidden="true"><div className="progress" style={{ width: `${progress}%` }} /></div></header>
-    <main className="main" id="conteudo-principal" tabIndex={-1}><div className="book"><div className={`readerSurface${readerTurn.className ? ` ${readerTurn.className}` : ''}`} data-testid="reader-surface" data-turn-direction={readerTurn.direction ?? 'idle'} data-dragging={readerTurn.dragging ? 'true' : 'false'} style={readerTurn.style} tabIndex={0} role="region" aria-label={`Leitor do Manual CATS, página ${currentPageNumber} de ${pages.length}`} aria-describedby="reader-instructions" {...readerTurn.gestureProps}>
-      <article className={`page${current.cover ? ' cover' : ''}${pageRole === 'chapter-opening' ? ' chapterOpening' : ''}${pageRole === 'chapter-continuation' ? ' chapterContinuation' : ''}`} lang="pt-BR" data-testid="book-page" data-page-role={pageRole}>{current.cover ? <ApprovedCover /> : <><div className="running"><span>{runningLeft}</span><span>{runningRight}</span></div>{pageRole === 'chapter-continuation' && currentChapter ? <div className="continuationHeading" data-testid="continuation-heading"><span>Capítulo {currentChapter.chapter}</span><strong>Continuação</strong></div> : <h2 data-testid={pageRole === 'chapter-opening' ? 'chapter-title' : undefined}>{current.title}</h2>}{pageMedia.length > 0 && <div className="multimediaLayer" data-testid="multimedia-layer">{pageMedia.map(renderMultimediaResource)}</div>}{renderSemanticBlocks(current.blocks)}{pageMicrolearning && <ChapterMicrolearningCard data={pageMicrolearning} />}{pageResource && <ChapterResourceCard data={pageResource} />}{currentQuiz && <ChapterQuiz quiz={currentQuiz} />}<div className="pageno">{currentPageNumber}</div></>}</article><div className="readerAnnouncement" aria-live="polite" aria-atomic="true" data-testid="reader-announcement">Página {currentPageNumber} de {pages.length}</div>
-    </div></div><div className="status" id="reader-instructions"><span className="readerGestureHint"><span className="gestureWord">Deslize ou arraste</span> para virar a página, clique nas bordas ou use <span className="kbd">←</span> <span className="kbd">→</span>. <span className="kbd">/</span> abre a busca.</span></div></main>
-    <nav className="nav" aria-label="Navegação do livro"><button onClick={() => go(page - 1)} disabled={page === 0} aria-label="Página anterior">‹</button><div className="counter" data-testid="page-counter">{page + 1} / {pages.length}</div><button onClick={() => go(page + 1)} disabled={page === pages.length - 1} aria-label="Próxima página">›</button></nav>
+    <header className="top"><div className="topin"><div className="mark">CATS</div><div className="brand"><strong>Manual do Participante CATS</strong><span>Edição Digital Interativa • {pageCount} páginas</span></div><div className="tools"><a className="manualDownload" href="/api/manual" download="Manual-do-Participante-CATS.pdf" data-testid="manual-download" aria-label="Baixar Manual do Participante CATS em PDF">⇩ <span>Baixar PDF</span></a><button onClick={speak} className={speaking ? 'active' : ''} aria-label="Leitura em voz alta">◖)) <span>{speaking ? 'Parar' : 'Ouvir'}</span></button><button onClick={() => openDrawer('search')} aria-label="Pesquisar">⌕ <span>Buscar</span></button><button onClick={() => openDrawer('toc')} aria-label="Sumário">☰ <span>Sumário</span></button></div></div><div className="progressTrack" aria-hidden="true"><div className="progress" style={{ width: `${progress}%` }} /></div></header>
+    <main className="main" id="conteudo-principal" tabIndex={-1}><div className="book"><div className={`readerSurface${readerTurn.className ? ` ${readerTurn.className}` : ''}`} data-testid="reader-surface" data-turn-direction={readerTurn.direction ?? 'idle'} data-dragging={readerTurn.dragging ? 'true' : 'false'} style={readerTurn.style} tabIndex={0} role="region" aria-label={`Leitor do Manual CATS, página ${currentPageNumber} de ${pageCount}`} aria-describedby="reader-instructions" {...readerTurn.gestureProps}>
+      <article className={`page${current.cover ? ' cover' : ''}${pageRole === 'chapter-opening' ? ' chapterOpening' : ''}${pageRole === 'chapter-continuation' ? ' chapterContinuation' : ''}`} lang="pt-BR" data-testid="book-page" data-page-role={pageRole}>{current.cover ? <ApprovedCover /> : <><div className="running"><span>{runningLeft}</span><span>{runningRight}</span></div>{pageRole === 'chapter-continuation' && currentChapter ? <div className="continuationHeading" data-testid="continuation-heading"><span>Capítulo {currentChapter.chapter}</span><strong>Continuação</strong></div> : <h2 data-testid={pageRole === 'chapter-opening' ? 'chapter-title' : undefined}>{current.title}</h2>}{pageMedia.length > 0 && <div className="multimediaLayer" data-testid="multimedia-layer">{pageMedia.map(renderMultimediaResource)}</div>}{renderSemanticBlocks(current.blocks)}{pageMicrolearning && <ChapterMicrolearningCard data={pageMicrolearning} />}{pageResource && <ChapterResourceCard data={pageResource} />}{currentQuiz && <ChapterQuiz quiz={currentQuiz} />}<div className="pageno">{currentPageNumber}</div></>}</article><div className="readerAnnouncement" aria-live="polite" aria-atomic="true" data-testid="reader-announcement">Página {currentPageNumber} de {pageCount}</div>
+    </div></div><div className="status" id="reader-instructions">{loading && <p role="status">Carregando conteúdo do manual…</p>}{loadError && <p role="alert">Não foi possível carregar o conteúdo. Tente novamente pela navegação ou pela busca.</p>}<span className="readerGestureHint"><span className="gestureWord">Deslize ou arraste</span> para virar a página, clique nas bordas ou use <span className="kbd">←</span> <span className="kbd">→</span>. <span className="kbd">/</span> abre a busca.</span></div></main>
+    <nav className="nav" aria-label="Navegação do livro"><button onClick={() => go(page - 1)} disabled={page === 0} aria-label="Página anterior">‹</button><div className="counter" data-testid="page-counter">{page + 1} / {pageCount}</div><button onClick={() => go(page + 1)} disabled={page === pageCount - 1} aria-label="Próxima página">›</button></nav>
     {drawer && <div className="drawer" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="drawer-title" onMouseDown={e => { if (e.target === e.currentTarget) closeDrawer(); }}><aside className="panel"><div className="panelHead"><strong id="drawer-title">{drawer === 'toc' ? 'Sumário' : 'Pesquisar'}</strong><button onClick={closeDrawer} aria-label="Fechar painel">Fechar</button></div>{drawer === 'toc' ? <div className="toc" data-testid="hierarchical-toc">
       <button className={`tocPrimary${currentPageNumber === 1 ? ' current' : ''}`} onClick={() => goPageNumber(1)}><strong>Capa</strong><span>p. 1</span></button>
       {navigation.frontMatter.map(section => <div className="tocFrontGroup" key={section.id}><button className={`tocFront${section.pageNumbers.includes(currentPageNumber) ? ' current' : ''}`} onClick={() => goPageNumber(section.openingPage)}><strong>{section.title}</strong><span>p. {section.openingPage}</span></button>{renderMarkers(section.pedagogicalMarkers)}</div>)}

@@ -17,7 +17,7 @@ export async function GET() {
       'Content-Language': 'pt-BR',
       'Content-Disposition': `attachment; filename="${PDF_NAME}"`,
       'Content-Length': String(pdf.byteLength),
-      'Cache-Control': 'public, max-age=3600, s-maxage=86400, immutable',
+      'Cache-Control': 'public, max-age=0, s-maxage=3600, must-revalidate',
       'X-CATS-Editorial-Edition': 'publication-grade-book-2026',
       'X-CATS-Accessibility': 'PDF-UA-1',
       'X-CATS-Cover-SHA256': COVER_SHA256,

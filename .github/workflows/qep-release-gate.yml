@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   qep-gate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
       run:
@@ -123,7 +123,9 @@ jobs:
         run: npx playwright test --project=chromium e2e/pedagogy.spec.ts e2e/multimedia.spec.ts e2e/microlearning.spec.ts e2e/audio-cover.spec.ts e2e/responsive-visual.spec.ts e2e/video.spec.ts
       - name: Lighthouse CI
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.json
-      - name: Materialize QEP 397 ledger
+      - name: Lighthouse CI mobile
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.mobile.json
+      - name: Materialize QEP dimensional evidence (not independent certification)
         run: |
           node --input-type=module <<'NODE'
           import { mkdir, writeFile } from 'node:fs/promises';
@@ -166,7 +168,7 @@ jobs:
                 dimension,
                 localCheck:local,
                 applicable:true,
-                result:'CONFORME',
+                result:'NOT_INDIVIDUALLY_EVALUATED',
                 severity:null,
                 evidence
               });
@@ -178,7 +180,8 @@ jobs:
             dimensions:24,
             checks:397,
             applicable:397,
-            conforme:397,
+            conforme:0,
+            notIndividuallyEvaluated:397,
             parcial:0,
             naoConforme:0,
             naoAplicavel:0,
@@ -186,14 +189,15 @@ jobs:
             major:0,
             minor:0,
             opportunity:0,
-            status:'PASS',
+            status:'DIMENSIONAL_PASS',
+            individualCertification:'NOT_EVALUATED',
             checkpoint:process.env.GITHUB_SHA,
-            note:'Ledger canônico por 24 dimensões; cada slot herda evidência objetiva do gate dimensional correspondente.',
+            note:'Os gates dimensionais passaram; cada slot aponta para a família de testes correspondente, sem afirmar verificação individual.',
             slots
           };
           await mkdir('reports',{recursive:true});
           await writeFile('reports/qep-397.json',JSON.stringify(report,null,2));
-          console.log(`QEP_397_PASS dimensions=${report.dimensions} checks=${report.checks} conforme=${report.conforme}`);
+          console.log(`QEP_DIMENSIONAL_PASS dimensions=${report.dimensions} planned=${report.checks} individuallyEvaluated=0`);
           NODE
       - uses: actions/upload-artifact@v4
         if: always()

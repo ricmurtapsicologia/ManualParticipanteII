@@ -44,3 +44,19 @@ test('cover and audio remain inside the viewport at 320px', async ({ page }) => 
   expect(boxes[1]!.x).toBeGreaterThanOrEqual(boxes[0]!.x-1);
   expect(boxes[1]!.x+boxes[1]!.width).toBeLessThanOrEqual(boxes[0]!.x+boxes[0]!.width+1);
 });
+
+test('mobile cover uses a responsive derivative of the immutable original', async ({ page, request }) => {
+  await page.setViewportSize({width: 412,height: 823});
+  await loadSavedPage(page, 1);
+  const image = page.getByTestId('approved-cover-image');
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/manual-cats-capa-digital-2026-w(480|768|961)\.webp$/);
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  const original = await request.get('/assets/manual-cats/2026/manual-cats-capa-digital-2026.jpg');
+  expect(sha256(await original.body())).toBe('d63ae8f1ac4037d85e712da570999e437aadd4357485c719e57e587a7a6561ce');
+  for (const width of [480, 768, 961]) {
+    const variant = await request.get(`/assets/manual-cats/2026/manual-cats-capa-digital-2026-w${width}.webp`);
+    expect(variant.status()).toBe(200);
+    expect(variant.headers()['content-type']).toContain('image/webp');
+    expect((await variant.body()).length).toBeLessThan((await original.body()).length);
+  }
+});
