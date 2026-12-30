@@ -7,7 +7,7 @@ import quizData from '../../../content/chapter-quizzes.json';
 import enrichmentData from '../../../content/chapter-enrichment.json';
 import multimediaData from '../../../content/multimedia-manifest.json';
 
-export const dynamic = 'force-dynamic';
+export const dynamic = 'force-static';
 export const runtime = 'nodejs';
 
 type Block = { kind: string; text: string; url?: string; href?: string };

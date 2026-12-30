@@ -37,5 +37,13 @@
     "requireAudit90": true,
     "requireAudit6": true,
     "requireDesktopMobileE2E": true
+  },
+  "delivery": {
+    "mode": "static-export",
+    "outputDirectory": "out",
+    "runtimeFunctions": 0,
+    "host": "vercel-cdn",
+    "canonicalAddressPreserved": true,
+    "httpSecurityHeadersRequired": true
   }
 }

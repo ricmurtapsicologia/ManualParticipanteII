@@ -16,7 +16,8 @@ const matrix=readJson('canonical-30x30.json');
 const pageApp=readText('app/page.tsx');
 const layout=readText('app/layout.tsx');
 const a11yCss=readText('app/a11y-qep.css');
-const nextConfig=readText('next.config.mjs');
+const hostConfig=JSON.parse(readText('vercel.json'));
+const securityHeaders=Object.fromEntries(hostConfig.headers.find(rule=>rule.source==='/(.*)').headers.map(({key,value})=>[key,value]));
 const pdfGenerator=readText('scripts/generate-accessible-pdf.mjs');
 const pdfPreflight=readText('scripts/preflight-pdf.mjs');
 const pdfRoute=readText('app/api/manual/route.ts');
@@ -48,7 +49,7 @@ add('Toda mídia aponta para página final existente',(multimedia.resources??[])
 add('Há 34 quizzes completos',quizzes.chapters?.length===34&&quizzes.chapters.every(quiz=>quiz.questions?.length===5));
 add('Quizzes totalizam 170 questões e 680 alternativas com uma correta',quizzes.chapters.flatMap(q=>q.questions??[]).length===170&&quizzes.chapters.flatMap(q=>q.questions??[]).reduce((sum,q)=>sum+(q.choices?.length??0),0)===680&&quizzes.chapters.flatMap(q=>q.questions??[]).every(q=>q.choices?.filter(c=>c.correct).length===1));
 add('Web possui skip link, foco visível e gestão de foco do diálogo',pageApp.includes('Pular para o conteúdo')&&pageApp.includes('dialogRef')&&pageApp.includes('openerRef')&&pageApp.includes("event.key === 'Escape'")&&a11yCss.includes(':focus-visible'));
-add('Segurança HTTP endurecida',nextConfig.includes('Content-Security-Policy')&&nextConfig.includes("frame-ancestors 'none'")&&nextConfig.includes('Referrer-Policy')&&nextConfig.includes('Permissions-Policy'));
+add('Segurança HTTP endurecida',securityHeaders['Content-Security-Policy']?.includes("frame-ancestors 'none'")&&securityHeaders['Referrer-Policy']==='strict-origin-when-cross-origin'&&securityHeaders['Permissions-Policy']?.includes('camera=()')&&securityHeaders['X-Frame-Options']==='DENY'&&securityHeaders['X-Content-Type-Options']==='nosniff');
 add('SEO editorial completo',layout.includes('alternates: { canonical')&&layout.includes('openGraph:')&&layout.includes('twitter:')&&layout.includes("'@type': ['Book', 'LearningResource']"));
 add('PDF é gerado como documento tagged com declaração PDF/UA',pdfGenerator.includes('tagged:true')&&pdfGenerator.includes("subset:'PDF/UA'")&&pdfPreflight.includes('tagged-struct-tree')&&pdfPreflight.includes('tagged-mark-info'));
 add('PDF declara pt-BR e estrutura semântica de documento/partes/seções',pdfGenerator.includes("lang:'pt-BR'")&&pdfGenerator.includes("doc.struct('Document'")&&pdfGenerator.includes("doc.struct('Part'")&&pdfGenerator.includes("doc.struct('Sect'"));

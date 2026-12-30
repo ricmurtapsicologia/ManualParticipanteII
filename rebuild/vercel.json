@@ -1,5 +1,124 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
-  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"release/manual-2026-final\" ] || [ \"$VERCEL_GIT_COMMIT_REF\" = \"prontidao/final-6-ondas\" ]; then exit 0; else exit 1; fi"
+  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"main\" ]; then exit 1; else exit 0; fi",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "out",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://ricmurtapsicologia.github.io; connect-src 'self' https://secretaria-digital-core.vercel.app; worker-src 'self' blob:; upgrade-insecure-requests"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
+        }
+      ]
+    },
+    {
+      "source": "/api/health",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/api/manual",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/pdf"
+        },
+        {
+          "key": "Content-Language",
+          "value": "pt-BR"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"Manual-do-Participante-CATS-Edicao-Digital-2026.pdf\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=3600, must-revalidate"
+        },
+        {
+          "key": "X-CATS-Editorial-Edition",
+          "value": "publication-grade-book-2026"
+        },
+        {
+          "key": "X-CATS-Accessibility",
+          "value": "PDF-UA-1"
+        },
+        {
+          "key": "X-CATS-Cover-SHA256",
+          "value": "f875ce298711604d1fce6aa3dec4acb67e37396ab754e0ab8b276c0686edbf9f"
+        }
+      ]
+    },
+    {
+      "source": "/api/epub",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/epub+zip"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"Manual-do-Participante-CATS-Edicao-Digital-2026.epub\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=60"
+        },
+        {
+          "key": "X-CATS-EPUB-Edition",
+          "value": "epub3.3-reflowable-2026"
+        },
+        {
+          "key": "X-CATS-EPUB-Accessibility",
+          "value": "semantic-navigation-page-list-pt-BR"
+        },
+        {
+          "key": "X-CATS-EPUB-Cover-SHA256",
+          "value": "f875ce298711604d1fce6aa3dec4acb67e37396ab754e0ab8b276c0686edbf9f"
+        }
+      ]
+    }
+  ]
 }

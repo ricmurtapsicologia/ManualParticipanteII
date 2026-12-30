@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import semanticData from '../../../content/semantic-pages.json';
 
+export const dynamic = 'force-static';
+
 export function GET() {
   const deploymentUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL ?? null;
   const pages = (semanticData as { pages?: unknown[] }).pages?.length ?? 0;
